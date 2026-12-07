@@ -14,11 +14,22 @@ The original study used non-public fundus images from EyePACS and three hospital
 
 We were not able to reproduce the original study’s results with publicly available data. Our algorithm’s area under the receiver operating characteristic curve (AUC) of 0.951 (95% CI, 0.947-0.956) on the Kaggle EyePACS test set and 0.853 (95% CI, 0.835-0.871) on Messidor-2 did not come close to the reported AUC of 0.99 on both test sets in the original study. This may be caused by the use of a single grade per image, or different data. This study shows the challenges of reproducing deep learning method results, and the need for more replication and reproduction studies to validate deep learning methods, especially for medical image analysis.
 
-## Help wanted: GPU time to retrain the models
+## Retrained models (2026)
 
-The published models were trained in 2019 with code that differed from the method described in the paper in two ways (see [#22](https://github.com/mikevoets/jama16-retina-replication/pull/22)): the ImageNet weights were most likely overwritten before training, and the weight decay of 4·10⁻⁵ was applied as RMSProp's decay rate instead. The current `train.py` follows the paper. We would like to retrain the ensemble of 10 models with it on the Kaggle EyePACS data set, to check whether the method as described reproduces the reported AUCs of 0.951 (EyePACS) and 0.853 (Messidor-2).
+The published models were trained in 2019 with code that differed from the method described in the paper in two ways (see [#22](https://github.com/mikevoets/jama16-retina-replication/pull/22)): the ImageNet weights were most likely overwritten before training, and the weight decay of 4·10⁻⁵ was applied as RMSProp's decay rate instead. Only 4 of the 10 published models learned to detect referable diabetic retinopathy; the other 6 have an AUC between 0.48 and 0.65 on Messidor-2.
 
-We do not have funding or GPUs for this. Training took about 12 to 15 hours per model on one NVIDIA GTX 1080 (see [Benchmarks](#benchmarks)), so the full ensemble needs roughly 120 to 150 hours on a GPU of that class. Current GPUs are several times faster. If you can donate GPU time or cloud credits, please [open an issue](https://github.com/mikevoets/jama16-retina-replication/issues). We will publish the new models and results here.
+In 2026, we retrained an ensemble of 10 models with the current `train.py`, which follows the method described in the paper, with one change: a learning rate of 0.0001 instead of 0.001. With 0.001, 2 of 3 runs did not learn at all (the validation AUC stayed at 0.5 until early stopping ended training), and the one that did reached a test AUC of 0.842 on EyePACS after 11 hours. With the settings of the 2019 code, none of 4 runs learned. With 0.0001, all 10 runs learned.
+
+| | Paper (2019 models) | 2019 models, evaluated in 2026 | Retrained models (2026) |
+| --- | --- | --- | --- |
+| Kaggle EyePACS test set | 0.951 | n/a¹ | 0.899 |
+| Messidor-2 | 0.853 | 0.842 | 0.928 |
+
+¹ The 2019 test set cannot be recovered, and most images of the current test set were in the training or validation set of the 2019 models (see [Preprocessing before training](#preprocessing-before-training)).
+
+The retrained ensemble does better than the published one on Messidor-2, which none of the models were trained on, but not as well on the EyePACS test set. The individual models have an AUC between 0.871 and 0.893 on the EyePACS test set; the best of the 2019 models has an AUC of 0.865 on Messidor-2, the retrained model 1 has 0.902.
+
+The models were trained on the reproducible EyePACS split (seed 42) on one NVIDIA Tesla T4 each, with TensorFlow 2.21 and Keras 3.13. Training stopped early after 12 to 16 epochs of about 15 minutes, so 3 to 4 hours per model. The models can be downloaded from the [models-2026 release](https://github.com/mikevoets/jama16-retina-replication/releases/tag/models-2026). Evaluate them with `$ python evaluate.py -e -lm="./tmp/model-*.keras"` (or `-m2` for Messidor-2).
 
 ## Requirements
 
@@ -71,7 +82,7 @@ To start training with default settings, run `$ python train.py`. The model with
 
 After every epoch, a checkpoint of the model, the optimizer and the early stopping state is saved to `./tmp/model_checkpoint` (the model path followed by `_checkpoint`, or the path given with `-sc`). If training is interrupted, run the same command again to resume from the last completed epoch.
 
-As described in the study, training starts from Inception-v3 weights pre-trained on ImageNet and uses RMSProp with a learning rate of 0.001 and a weight decay of 4·10⁻⁵.
+As described in the study, training starts from Inception-v3 weights pre-trained on ImageNet and uses RMSProp with a weight decay of 4·10⁻⁵. The learning rate is 0.0001 instead of the study's 0.001, because with 0.001 most runs did not learn (see [Retrained models (2026)](#retrained-models-2026)). On one NVIDIA Tesla T4, training takes 3 to 4 hours per model.
 
 Run `$ python train.py -h` to see additional optional parameters for training with your own data set, or where to save summaries or operating threshold metrics.
 
