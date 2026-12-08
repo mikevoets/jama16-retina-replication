@@ -82,9 +82,8 @@ num_channels = 3
 normalization_fn = rescale_min_1_to_1
 
 # Hyper-parameters for training.
-# The study reports a learning rate of 1e-3. With it, most runs from ImageNet
-#  weights never learned (validation AUC stayed at 0.5 until early stopping),
-#  so the retrained models (see README) use 1e-4.
+# The study used a learning rate of 1e-3. With TensorFlow 2, 1e-4 trained
+#  more reliably (see README).
 learning_rate = 1e-4
 # Weight decay as reported in the study: L2 regularization of the
 #  convolutional and dense kernels, as in the Inception-v3 reference training
