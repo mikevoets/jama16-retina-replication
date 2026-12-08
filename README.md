@@ -25,7 +25,7 @@ In 2026, we retrained an ensemble of 10 models with the current `train.py`, whic
 | Kaggle EyePACS test set | 0.951 | n/a¹ | 0.899 |
 | Messidor-2 | 0.853 | 0.842 | 0.928 |
 
-¹ The 2019 test set cannot be recovered, and most images of the current test set were in the training or validation set of the 2019 models (see [Preprocessing before training](#preprocessing-before-training)).
+¹ We did not keep the list of images in our 2019 test set, and `eyepacs.sh` can no longer recreate it. Most images of the current test set were in the training or validation set of the 2019 models, so they cannot be evaluated on it (see [Preprocessing before training](#preprocessing-before-training)).
 
 The retrained ensemble does better than the published one on Messidor-2, which none of the models were trained on, but not as well on the EyePACS test set. The individual models have an AUC between 0.871 and 0.893 on the EyePACS test set; the best of the 2019 models has an AUC of 0.865 on Messidor-2, the retrained model 1 has 0.902.
 
@@ -64,7 +64,7 @@ NB: This code was originally written for TensorFlow 1. The version used for the 
 
 2. Run `$ ./eyepacs.sh` to decompress and preprocess the _Kaggle_ EyePACS data set, and redistribute this set into a training and test set. Run with the `--only_gradable` flag if you want to train and evaluate with gradable images only. NB: This is a large data set, so this may take hours to finish.
 
-   The split into a training and a test set only depends on the image names and the seed (`--seed`, default 42), and is written to `data/eyepacs/bin2/split.csv`. With the default seed, it should match `vendor/eyepacs/split.csv` (or `vendor/eyepacs/split_gradable.csv` with `--only_gradable`), and the script warns if it does not. NB: This split is not the one used for the published study. The 2019 split depended on the OpenSSL version and on the order in which the file system listed the images, and it cannot be recovered. An estimated 57% of the non-referable and 96% of the referable images in this test set were in the training or validation set of the published models, so use it to evaluate newly trained models only.
+   The split into a training and a test set only depends on the image names and the seed (`--seed`, default 42), and is written to `data/eyepacs/bin2/split.csv`. With the default seed, it should match `vendor/eyepacs/split.csv` (or `vendor/eyepacs/split_gradable.csv` with `--only_gradable`), and the script warns if it does not. NB: This split is not the one used for the published study. We did not keep the list of images in our 2019 split, and the 2019 version of the script cannot recreate it, because the split depended on the OpenSSL version and on the order in which the file system listed the images. An estimated 57% of the non-referable and 96% of the referable images in this test set were in the training or validation set of the published models, so use it to evaluate newly trained models only.
 
 For Messidor-2:
 
