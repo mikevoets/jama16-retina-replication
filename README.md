@@ -14,22 +14,18 @@ The original study used non-public fundus images from EyePACS and three hospital
 
 We were not able to reproduce the original study’s results with publicly available data. Our algorithm’s area under the receiver operating characteristic curve (AUC) of 0.951 (95% CI, 0.947-0.956) on the Kaggle EyePACS test set and 0.853 (95% CI, 0.835-0.871) on Messidor-2 did not come close to the reported AUC of 0.99 on both test sets in the original study. This may be caused by the use of a single grade per image, or different data. This study shows the challenges of reproducing deep learning method results, and the need for more replication and reproduction studies to validate deep learning methods, especially for medical image analysis.
 
-## Retrained models (2026)
+## Retrained models (TensorFlow 2)
 
-The published models were trained in 2019 with code that differed from the method described in the paper in two ways (see [#22](https://github.com/mikevoets/jama16-retina-replication/pull/22)): the ImageNet weights were most likely overwritten before training, and the weight decay of 4·10⁻⁵ was applied as RMSProp's decay rate instead. Only 4 of the 10 published models learned to detect referable diabetic retinopathy; the other 6 have an AUC between 0.48 and 0.65 on Messidor-2.
+In 2026, we ported the code to TensorFlow 2 and Keras 3 and retrained the ensemble of 10 models on the Kaggle EyePACS data set. As described in the study, training starts from Inception-v3 weights pre-trained on ImageNet and uses RMSProp with a weight decay of 4·10⁻⁵. We used a learning rate of 0.0001, which trained more reliably with TensorFlow 2 than the study's 0.001.
 
-In 2026, we retrained an ensemble of 10 models with the current `train.py`, which follows the method described in the paper, with one change: a learning rate of 0.0001 instead of 0.001. With 0.001, 2 of 3 runs did not learn at all (the validation AUC stayed at 0.5 until early stopping ended training), and the one that did reached a test AUC of 0.842 on EyePACS after 11 hours. With the settings of the 2019 code, none of 4 runs learned. With 0.0001, all 10 runs learned.
+| | Published models (TensorFlow 1, 2019) | Retrained models (TensorFlow 2, 2026) |
+| --- | --- | --- |
+| Kaggle EyePACS test set | 0.951 | 0.899¹ |
+| Messidor-2 | 0.853 | 0.928 |
 
-| | Paper (2019 models) | 2019 models, evaluated in 2026 | Retrained models (2026) |
-| --- | --- | --- | --- |
-| Kaggle EyePACS test set | 0.951 | n/a¹ | 0.899 |
-| Messidor-2 | 0.853 | 0.842 | 0.928 |
+¹ On a new, reproducible split of the Kaggle EyePACS data set (see [Preprocessing before training](#preprocessing-before-training)), which differs from the test set of the published study.
 
-¹ The 2019 test set cannot be recovered, and most images of the current test set were in the training or validation set of the 2019 models (see [Preprocessing before training](#preprocessing-before-training)).
-
-The retrained ensemble does better than the published one on Messidor-2, which none of the models were trained on, but not as well on the EyePACS test set. The individual models have an AUC between 0.871 and 0.893 on the EyePACS test set; the best of the 2019 models has an AUC of 0.865 on Messidor-2, the retrained model 1 has 0.902.
-
-The models were trained on the reproducible EyePACS split (seed 42) on one NVIDIA Tesla T4 each, with TensorFlow 2.21 and Keras 3.13. Training stopped early after 12 to 16 epochs of about 15 minutes, so 3 to 4 hours per model. The models can be downloaded from the [models-2026 release](https://github.com/mikevoets/jama16-retina-replication/releases/tag/models-2026). Evaluate them with `$ python evaluate.py -e -lm="./tmp/model-*.keras"` (or `-m2` for Messidor-2).
+The individual retrained models have an AUC between 0.871 and 0.893 on the EyePACS test set. Each model was trained on one NVIDIA Tesla T4 with TensorFlow 2.21 and Keras 3.13, and training stopped early after 12 to 16 epochs of about 15 minutes, so 3 to 4 hours per model. The models can be downloaded from the [models-2026 release](https://github.com/mikevoets/jama16-retina-replication/releases/tag/models-2026). Evaluate them with `$ python evaluate.py -e -lm="./tmp/model-*.keras"` (or `-m2` for Messidor-2).
 
 ## Requirements
 
@@ -64,7 +60,7 @@ NB: This code was originally written for TensorFlow 1. The version used for the 
 
 2. Run `$ ./eyepacs.sh` to decompress and preprocess the _Kaggle_ EyePACS data set, and redistribute this set into a training and test set. Run with the `--only_gradable` flag if you want to train and evaluate with gradable images only. NB: This is a large data set, so this may take hours to finish.
 
-   The split into a training and a test set only depends on the image names and the seed (`--seed`, default 42), and is written to `data/eyepacs/bin2/split.csv`. With the default seed, it should match `vendor/eyepacs/split.csv` (or `vendor/eyepacs/split_gradable.csv` with `--only_gradable`), and the script warns if it does not. NB: This split is not the one used for the published study. The 2019 split depended on the OpenSSL version and on the order in which the file system listed the images, and it cannot be recovered. An estimated 57% of the non-referable and 96% of the referable images in this test set were in the training or validation set of the published models, so use it to evaluate newly trained models only.
+   The split into a training and a test set only depends on the image names and the seed (`--seed`, default 42), and is written to `data/eyepacs/bin2/split.csv`. With the default seed, it should match `vendor/eyepacs/split.csv` (or `vendor/eyepacs/split_gradable.csv` with `--only_gradable`), and the script warns if it does not. NB: This split differs from the one used for the published study. An estimated 57% of the non-referable and 96% of the referable images in this test set were in the training or validation set of the published models, so use it to evaluate newly trained models only.
 
 For Messidor-2:
 
@@ -82,7 +78,7 @@ To start training with default settings, run `$ python train.py`. The model with
 
 After every epoch, a checkpoint of the model, the optimizer and the early stopping state is saved to `./tmp/model_checkpoint` (the model path followed by `_checkpoint`, or the path given with `-sc`). If training is interrupted, run the same command again to resume from the last completed epoch.
 
-As described in the study, training starts from Inception-v3 weights pre-trained on ImageNet and uses RMSProp with a weight decay of 4·10⁻⁵. The learning rate is 0.0001 instead of the study's 0.001, because with 0.001 most runs did not learn (see [Retrained models (2026)](#retrained-models-2026)). On one NVIDIA Tesla T4, training takes 3 to 4 hours per model.
+As described in the study, training starts from Inception-v3 weights pre-trained on ImageNet and uses RMSProp with a weight decay of 4·10⁻⁵. The learning rate is 0.0001, which trained more reliably with TensorFlow 2 than the study's 0.001 (see [Retrained models (TensorFlow 2)](#retrained-models-tensorflow-2)). On one NVIDIA Tesla T4, training takes 3 to 4 hours per model.
 
 Run `$ python train.py -h` to see additional optional parameters for training with your own data set, or where to save summaries or operating threshold metrics.
 

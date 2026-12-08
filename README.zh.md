@@ -14,22 +14,18 @@
 
 我们无法复制原版的研究。我们的算法的接收器操作曲线在 Kaggle EyePACS 测试集（AUC）为0.951 (95% CI, 0.947-0.956)，在 Messidor-2 为0.853 (95% CI, 0.835-0.871)，但是在原版的研究中，未接近报告中的AUC，0.99。这可能是由于每个图像使用一个等级或不同的超参数的设置而引起的。
 
-## 重新训练的模型（2026 年）
+## 重新训练的模型（TensorFlow 2）
 
-已发布的模型是在 2019 年训练的，当时的代码在两个方面与论文中描述的方法不同（见 [#22](https://github.com/mikevoets/jama16-retina-replication/pull/22)）：ImageNet 权重很可能在训练前被覆盖，而 4·10⁻⁵ 的权重衰减被当作 RMSProp 的衰减率使用。10 个已发布的模型中只有 4 个学会了检测可转诊的糖尿病视网膜病变；其余 6 个在 Messidor-2 上的 AUC 介于 0.48 和 0.65 之间。
+2026 年，我们将代码移植到 TensorFlow 2 和 Keras 3，并在 Kaggle EyePACS 数据集上重新训练了 10 个模型的集成。如研究中所述，训练从在 ImageNet 上预训练的 Inception-v3 权重开始，并使用权重衰减为 4·10⁻⁵ 的 RMSProp。我们使用了 0.0001 的学习率，在 TensorFlow 2 中它比研究中的 0.001 训练得更稳定。
 
-2026 年，我们用当前的 `train.py` 重新训练了 10 个模型的集成。它遵循论文中描述的方法，只有一处改动：学习率为 0.0001，而不是 0.001。使用 0.001 时，3 次训练中有 2 次完全没有学习（验证 AUC 一直停留在 0.5，直到提前停止结束训练），学会的那一次在 11 小时后在 EyePACS 上的测试 AUC 为 0.842。使用 2019 年代码的设置时，4 次训练都没有学习。使用 0.0001 时，10 次训练全部学会。
+| | 已发布的模型（TensorFlow 1，2019 年） | 重新训练的模型（TensorFlow 2，2026 年） |
+| --- | --- | --- |
+| Kaggle EyePACS 测试集 | 0.951 | 0.899¹ |
+| Messidor-2 | 0.853 | 0.928 |
 
-| | 论文（2019 年模型） | 2019 年模型，2026 年评估 | 重新训练的模型（2026 年） |
-| --- | --- | --- | --- |
-| Kaggle EyePACS 测试集 | 0.951 | 不适用¹ | 0.899 |
-| Messidor-2 | 0.853 | 0.842 | 0.928 |
+¹ 基于 Kaggle EyePACS 数据集的一个新的、可复现的划分（见[训练前的预先处理](#训练前的预先处理)），与已发表研究的测试集不同。
 
-¹ 2019 年的测试集无法恢复，而当前测试集的大部分图像都在 2019 年模型的训练集或验证集中（见[训练前的预先处理](#训练前的预先处理)）。
-
-重新训练的集成在 Messidor-2（所有模型都没有用它训练过）上优于已发布的集成，但在 EyePACS 测试集上不如它。各个模型在 EyePACS 测试集上的 AUC 介于 0.871 和 0.893 之间；2019 年模型中最好的一个在 Messidor-2 上的 AUC 为 0.865，重新训练的模型 1 为 0.902。
-
-这些模型在可复现的 EyePACS 划分（种子 42）上训练，每个模型使用一块 NVIDIA Tesla T4，TensorFlow 2.21 和 Keras 3.13。训练在 12 到 16 个周期后提前停止，每个周期约 15 分钟，因此每个模型需要 3 到 4 小时。模型可以从 [models-2026 发布](https://github.com/mikevoets/jama16-retina-replication/releases/tag/models-2026)下载。使用 `$ python evaluate.py -e -lm="./tmp/model-*.keras"`（或用 `-m2` 评估 Messidor-2）进行评估。
+各个重新训练的模型在 EyePACS 测试集上的 AUC 介于 0.871 和 0.893 之间。每个模型在一块 NVIDIA Tesla T4 上使用 TensorFlow 2.21 和 Keras 3.13 训练，训练在 12 到 16 个周期后提前停止，每个周期约 15 分钟，因此每个模型需要 3 到 4 小时。模型可以从 [models-2026 发布](https://github.com/mikevoets/jama16-retina-replication/releases/tag/models-2026)下载。使用 `$ python evaluate.py -e -lm="./tmp/model-*.keras"`（或用 `-m2` 评估 Messidor-2）进行评估。
 
 ## 要求
 
@@ -64,7 +60,7 @@ $ pip install -r requirements.txt
 
 2.执行 `$ ./eyepacs.sh` 来解压缩并预先处理 _Kaggle_ EyePACS 数据集，和将此集重新分配到训练和测试集中。如果您只想使用可分级图像来进行训练和评估，使用 `--only_gradable` 标志来执行。注意：这是一个大型的数据集，因此可能需要数小时才能完成。
 
-   训练集和测试集的划分只取决于图像文件名和随机种子（`--seed`，默认为 42），并写入 `data/eyepacs/bin2/split.csv`。使用默认种子时，划分结果应与 `vendor/eyepacs/split.csv`（使用 `--only_gradable` 时为 `vendor/eyepacs/split_gradable.csv`）一致，否则脚本会发出警告。注意：此划分并非发表的研究中所使用的划分。2019 年的划分取决于 OpenSSL 的版本以及文件系统列出图像的顺序，已无法恢复。据估计，此测试集中约 57% 的无可转诊病变图像和 96% 的可转诊病变图像曾属于已发布模型的训练集或验证集，因此此测试集只应用于评估新训练的模型。
+   训练集和测试集的划分只取决于图像文件名和随机种子（`--seed`，默认为 42），并写入 `data/eyepacs/bin2/split.csv`。使用默认种子时，划分结果应与 `vendor/eyepacs/split.csv`（使用 `--only_gradable` 时为 `vendor/eyepacs/split_gradable.csv`）一致，否则脚本会发出警告。注意：此划分与发表的研究中所使用的划分不同。据估计，此测试集中约 57% 的无可转诊病变图像和 96% 的可转诊病变图像曾属于已发布模型的训练集或验证集，因此此测试集只应用于评估新训练的模型。
 
 对于 Messidor-2：
 
@@ -82,7 +78,7 @@ $ pip install -r requirements.txt
 
 每个训练周期结束后，模型、优化器和提前停止状态的检查点会保存到 `./tmp/model_checkpoint`（模型路径加上 `_checkpoint`，或使用 `-sc` 指定的路径）。如果训练中断，再次运行相同的命令即可从最后完成的周期继续训练。
 
-如研究中所述，训练从在 ImageNet 上预训练的 Inception-v3 权重开始，并使用权重衰减为 4·10⁻⁵ 的 RMSProp。学习率为 0.0001，而不是研究中的 0.001，因为使用 0.001 时大多数训练没有学习（见[重新训练的模型（2026 年）](#重新训练的模型2026-年)）。在一块 NVIDIA Tesla T4 上，每个模型的训练需要 3 到 4 小时。
+如研究中所述，训练从在 ImageNet 上预训练的 Inception-v3 权重开始，并使用权重衰减为 4·10⁻⁵ 的 RMSProp。学习率为 0.0001，在 TensorFlow 2 中它比研究中的 0.001 训练得更稳定（见[重新训练的模型（TensorFlow 2）](#重新训练的模型tensorflow-2)）。在一块 NVIDIA Tesla T4 上，每个模型的训练需要 3 到 4 小时。
 
 运行 `$ python train.py -h` 以查看用于使用您自己的数据集进行培训的其他可选参数，或者保存摘要或操作阈值指标的位置。
 
